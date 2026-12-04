@@ -22,6 +22,7 @@ if str(_SHARED_DIR) not in sys.path:
     sys.path.insert(0, str(_SHARED_DIR))
 
 from user_config import daily_papers_config, daily_project_dir
+from paper_metadata import normalize_display_metadata
 
 
 def normalize_match_text(value: str) -> str:
@@ -217,7 +218,7 @@ def make_paper(source: dict, row: dict, rank: int) -> dict:
     status = clean_text(row.get("status", ""))
     title_slug = slugify(title) or f"paper-{rank + 1}"
     source_slug = slugify(conference) or "conference"
-    return {
+    return normalize_display_metadata({
         "title": title,
         "authors": authors.replace("; ", ", "),
         "affiliations": "",
@@ -245,7 +246,7 @@ def make_paper(source: dict, row: dict, rank: int) -> dict:
         "method_summary": "",
         "score_breakdown": {},
         "source_kind": "paperlist_jsonl",
-    }
+    })
 
 
 def parse_paperlist_jsonl(raw: str, source: dict) -> list[dict]:
@@ -285,7 +286,7 @@ def fetch_paperlist_source(source: dict, target_date, days: int, *, force: bool 
                 f"({len(cached_run['papers'])} papers)",
                 file=sys.stderr,
             )
-            return cached_run["papers"]
+            return [normalize_display_metadata(paper) for paper in cached_run["papers"]]
 
     print(
         f"  Reading accepted paper list {source.get('name')} {source.get('year')}: "

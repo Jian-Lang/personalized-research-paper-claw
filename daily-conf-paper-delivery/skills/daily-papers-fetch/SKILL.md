@@ -99,7 +99,7 @@ python3 ../daily-papers/fetch_and_score.py --days N > /tmp/daily_papers_top30.js
 
 ### Phase 3: 批量富化（enrich_papers.py 脚本）
 
-用 `enrich_papers.py` 脚本一次性整理所有论文字段。JSONL 已经提供 title / authors / abstract / url / pdf；如果没有 arXiv id，富化脚本不会再去抓 arXiv，只补齐空的结构化字段。
+用 `enrich_papers.py` 脚本一次性整理所有论文字段。JSONL 已经提供 title / authors / abstract / url / pdf；富化脚本规范化显示元数据，并通过严格标题匹配补充 arXiv 链接与代表图。机构由后续点评阶段阅读论文首页后核实并补齐双语字段，脚本不会翻译或推测机构。
 
 **先把 Phase 2 的 Top 30 结果保存到临时文件**，然后运行：
 
@@ -110,20 +110,23 @@ cat /tmp/daily_papers_top30.json | python3 ../daily-papers/enrich_papers.py /tmp
 注意：使用**文件路径参数**（而非 stdout 重定向），避免 sandbox 环境下 stdout/stderr 混淆。
 
 脚本自动完成以下工作：
-- 对会议论文：保留 JSONL 提供的 title、authors、abstract、conference、venue、source_rank、has_paper、paper_url、pdf
+- 对会议论文：保留 JSONL 提供的 title、authors、abstract、conference、status、source_rank、has_paper、paper_url、pdf；用独立显示映射生成 conference_display 与 venue，Findings 必须进入 venue，旧缓存同样重新规范化
 - 对带 arXiv id 的论文：继续按旧逻辑补充 arXiv HTML / PDF 信息
 
 **输出格式**：与输入相同的 JSON 数组，每篇论文增加以下字段：
 - `figure_url` (string): 首图 URL
-- `affiliations` (string): 机构列表，逗号分隔
+- `affiliations` (string): 兼容旧流程的机构列表；点评阶段核实后同步为英文列表
+- `affiliations_zh` / `affiliations_en` (string): 中文 / 英文机构列表，按同一顺序逐项对应，统一用 `；` 分隔；缺失时初始化为空，由点评阶段阅读正文后补齐
 - `authors` (string): 作者列表（可能被更完整的来源覆盖）
 - `section_headers` (array): 章节标题
 - `captions` (array): 图表标题
 - `has_real_world` (bool): 是否包含真实实验
 - `method_names` (array): 方法名列表
 - `method_summary` (string): 方法描述（300-500 字）
-- `conference` (string): 会议名，例如 ICML
-- `venue` (string): 会议年份，例如 ICML 2026
+- `conference` (string): 内部会议标识，例如 NEURIPS；用于路径、cursor 和去重
+- `conference_display` (string): 独立映射后的显示名，例如 NeurIPS
+- `status` (string): 原始接收类型，例如 poster / finding
+- `venue` (string): 显示会议名、年份与 Findings 标记，例如 NeurIPS 2026、ACL 2026 Findings
 - `source_rank` (int): 论文在会议列表中的 0-based 顺序
 - `source_rank_display` (int): 论文在会议列表中的 1-based 顺序
 - `has_paper` (bool): 是否抓到 PDF / OpenReview / arXiv 等 paper 链接

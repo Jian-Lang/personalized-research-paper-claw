@@ -23,6 +23,13 @@ from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 
 
+_SHARED_DIR = Path(__file__).resolve().parent.parent / "_shared"
+if str(_SHARED_DIR) not in sys.path:
+    sys.path.insert(0, str(_SHARED_DIR))
+
+from paper_metadata import normalize_display_metadata
+
+
 NETWORK_ATTEMPTS = 4
 NETWORK_ATTEMPT_TIMEOUT_SECONDS = 5.0
 NETWORK_RETRY_BACKOFF_SECONDS = (1.0, 2.0, 4.0)
@@ -36,6 +43,8 @@ ARXIV_SEARCH_LOCK = threading.Lock()
 DEFAULTS = {
     "authors": "",
     "affiliations": "",
+    "affiliations_zh": "",
+    "affiliations_en": "",
     "abstract": "",
     "url": "",
     "pdf": "",
@@ -49,6 +58,7 @@ DEFAULTS = {
     "source_rank": 0,
     "source_rank_display": 0,
     "conference": "",
+    "conference_display": "",
     "venue": "",
     "year": "",
     "has_paper": False,
@@ -402,6 +412,7 @@ def enrich_arxiv_assets(
 def normalize_paper(paper: dict, *, cache: EnrichmentCache | None = None) -> dict:
     normalized = dict(DEFAULTS)
     normalized.update(paper)
+    normalized = normalize_display_metadata(normalized)
     normalized["has_paper"] = bool(
         normalized.get("has_paper")
         or normalized.get("pdf")

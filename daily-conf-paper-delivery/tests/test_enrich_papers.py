@@ -39,6 +39,21 @@ def html_search_result(title: str, arxiv_id: str) -> str:
 
 
 class EnrichPaperTest(unittest.TestCase):
+    def test_old_records_get_display_fields_and_keep_bilingual_affiliations(self):
+        paper = {
+            "title": "Cached Paper",
+            "conference": "NEURIPS",
+            "venue": "NEURIPS 2026",
+            "affiliations_zh": "清华大学",
+            "affiliations_en": "Tsinghua University",
+            "figure_url": "https://example.com/figure.png",
+        }
+        normalized = enrich_papers.normalize_paper(paper)
+        self.assertEqual(normalized["venue"], "NeurIPS 2026")
+        self.assertEqual(normalized["conference"], "NEURIPS")
+        self.assertEqual(normalized["affiliations_zh"], "清华大学")
+        self.assertEqual(normalized["affiliations_en"], "Tsinghua University")
+
     def test_conference_paper_lookup_adds_arxiv_and_figure(self):
         paper = {
             "title": "Conference Paper",

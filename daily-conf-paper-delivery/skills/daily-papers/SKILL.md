@@ -65,7 +65,7 @@ description: |
    - `过去3天论文推荐`、`最近3天论文` -> 3 天
    - `过去一周论文推荐`、`看看这周有啥论文` -> 7 天
 2. 自动调用 `daily-papers-fetch` skill。
-3. 抓取完成后，自动调用 `daily-papers-review` skill。打开入选论文，读引言并查阅相关方法和实验章节，写成易懂的推荐页。
+3. 抓取完成后，自动调用 `daily-papers-review` skill。打开入选论文，读引言并查阅相关方法和实验章节，写成易懂的推荐页。机构必须按中文、英文两行展示；来源包含 Findings 标记，并使用独立映射后的规范会议名。保存后必须执行 `format_metadata.py`，检查成功再更新 history。
 4. 详细论文笔记由用户明确要求精读时触发，按 `daily-papers-notes` 或 `paper-reader` 的流程处理。
 5. 全部完成后，用一句话告诉用户：
    - 推荐文件已生成

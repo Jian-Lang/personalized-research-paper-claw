@@ -1,6 +1,8 @@
 import importlib.util
 import unittest
+from datetime import date
 from pathlib import Path
+from unittest import mock
 
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "skills" / "daily-papers" / "fetch_and_score.py"
@@ -91,6 +93,56 @@ class ConferenceSourceTest(unittest.TestCase):
         self.assertEqual(sources[0]["snapshot_path"], "NEURIPS/neurips_2026.jsonl")
         self.assertNotIn("url", sources[0])
         self.assertNotIn("page_url", sources[0])
+
+
+class PaperDisplayMetadataTest(unittest.TestCase):
+    def test_neurips_display_keeps_source_identity(self):
+        paper = fetch_and_score.make_paper(
+            {"name": "NeurIPS", "year": 2026},
+            {"title": "Streaming Interventions", "status": "poster"},
+            121,
+        )
+        self.assertEqual(paper["conference"], "NEURIPS")
+        self.assertEqual(paper["conference_display"], "NeurIPS")
+        self.assertEqual(paper["venue"], "NeurIPS 2026")
+        self.assertEqual(paper["source_id"], "neurips-2026-streaming-interventions")
+        self.assertEqual(paper["source_rank_display"], 122)
+
+    def test_acl_and_emnlp_findings_are_distinct_from_main_conference(self):
+        for conference in ("ACL", "EMNLP"):
+            for status in ("finding", "Findings", "poster"):
+                with self.subTest(conference=conference, status=status):
+                    paper = fetch_and_score.make_paper(
+                        {"name": conference, "year": 2026},
+                        {"title": "Test Paper", "status": status},
+                        0,
+                    )
+                    suffix = " Findings" if status != "poster" else ""
+                    self.assertEqual(paper["venue"], f"{conference} 2026{suffix}")
+                    self.assertEqual(paper["status"], status)
+
+    def test_cached_run_gets_display_metadata_without_advancing_cursor(self):
+        source = {"name": "ACL", "year": 2026}
+        cached = {
+            "title": "DEAR",
+            "conference": "ACL",
+            "venue": "ACL 2026",
+            "url": "https://aclanthology.org/2026.findings-acl.1517/",
+            "source_id": "acl-2026-dear",
+        }
+        state = {"sources": {fetch_and_score.conference_source_key(source): {
+            "cursor": 1534,
+            "last_runs": {"2026-12-02": {"papers": [cached]}},
+        }}}
+        with mock.patch.object(fetch_and_score, "load_conference_state", return_value=state), \
+             mock.patch.object(fetch_and_score, "read_paperlist_jsonl") as read_snapshot, \
+             mock.patch.object(fetch_and_score, "write_conference_state") as write_state:
+            papers = fetch_and_score.fetch_paperlist_source(source, date(2026, 12, 2), 1)
+        self.assertEqual(papers[0]["venue"], "ACL 2026 Findings")
+        self.assertEqual(papers[0]["source_id"], cached["source_id"])
+        self.assertEqual(cached["venue"], "ACL 2026")
+        read_snapshot.assert_not_called()
+        write_state.assert_not_called()
 
 
 if __name__ == "__main__":

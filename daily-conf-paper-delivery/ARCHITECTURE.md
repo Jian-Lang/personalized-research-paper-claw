@@ -53,9 +53,11 @@
 会议 JSONL 已提供 title、authors、abstract、会议页和 PDF。富化脚本规范化字段，优先复用已有 arXiv id；缺少 id 时只对入选论文执行严格标题匹配，并从 arXiv HTML 或 ar5iv 提取首图。arXiv API 不可用时回退到网页搜索；每个端点最多尝试 4 次、单次最多 5 秒，同一篇论文共享 20 秒网络预算。成功结果缓存在 `state/arxiv-enrichment-cache.json`，任何网络失败都只降级为无图，不中断推荐。
 
 保留内容：
-- title、authors、abstract、conference、venue、source rank
+- title、authors、abstract、conference、status、source rank
 - paper URL、PDF、首图 URL
 - score 与 `score_breakdown`
+
+`_shared/paper_metadata.py` 将内部会议标识与显示名称分开：`conference`、source id、cursor 和 snapshot 路径保持稳定，`conference_display` 用独立映射生成（如 `NEURIPS` → `NeurIPS`）。`venue` 组合显示名、年份与 Findings 标记（如 `ACL 2026 Findings`）；原始 status 优先，旧缓存缺字段时用 ACL Anthology 的 Findings 链接兜底。新抓取、缓存复用、富化与保存后处理共用此规则。
 
 输出：`/tmp/daily_papers_enriched.json`
 
@@ -79,9 +81,13 @@ Codex 以配置中的 `topics` 作为研究方向和输出分类，点评每篇�
 
 逐篇阅读引言，查阅相关的方法和实验章节，用具体例子、机制和结果解释论文贡献，并标出对应章节或图表。
 
+同时核对论文首页的机构，将中文名称写入 `affiliations_zh`、正式英文名称写入 `affiliations_en`，按相同顺序用 `；` 分隔，旧 `affiliations` 同步为英文。推荐页固定使用 `机构 / 中文` 与 `机构 / English` 两行；无法核实的机构分别标为 `未知` / `Unknown`，没有可靠中文译名时保留原名并注明。
+
 ### 2.3 保存
 
 - 写入 `{DAILY_MOCS_PATH}/DailyPaperContent-YYYY-MM-DD.md`
+- 必须运行 `format_metadata.py`，按 enriched JSON 确定性写入双语机构与会议来源；机构语言缺失、数量不一致或论文匹配失败时不改写文件，修正后重跑成功才继续
+- 运行 `insert_figures.py` 插入已有代表图
 - 更新 `.history.json`：追加今日推荐的 arXiv ID + 标题，只保留最近 30 天
 - 可选：git commit
 

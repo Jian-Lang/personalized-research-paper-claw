@@ -8,6 +8,7 @@ The daily paper recommendation subproject. It filters papers from local conferen
 
 ## Latest Changes
 
+- Affiliations use two adjacent Chinese / English lines with matching institution order. Sources distinguish Findings from the main conference and use canonical display names such as `NeurIPS`; a mandatory metadata formatter checks the page before history is updated.
 - ECCV 2026 includes 2,834 papers with official abstracts and PDF links; filtering uses title + abstract. See [snapshot details](data/paperlist/ECCV/README.md).
 - Recommendation quotas are now configured explicitly with `daily_take` inside each entry of `daily_papers.conferences`.
 - ACL 2026 is included. The default sources are ICML 2026, CVPR 2026, ACL 2026, and ECCV 2026. ICLR 2026 remains bundled but is no longer enabled by default.

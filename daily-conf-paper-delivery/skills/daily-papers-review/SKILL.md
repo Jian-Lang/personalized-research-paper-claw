@@ -90,13 +90,31 @@ description: |
 
 #### 数据来源提醒
 
-每篇论文的 `source`、`conference`、`venue`、`source_rank_display`、`has_paper`、`paper_url`、`pdf` 来自抓取数据，必须保留到输出判断中。
+每篇论文的 `source`、`conference`、`conference_display`、`venue`、`status`、`source_rank_display`、`has_paper`、`paper_url`、`pdf` 来自抓取数据，必须保留到输出判断中。
 
 `url` 是会议页或列表详情页，`paper_url` / `pdf` 是可读论文链接。**来源和链接是两回事**：即使 `paper_url` 指向 arXiv / OpenReview，只要 `source` 是 `conference-*`，来源也必须写成会议接收列表，不能改写成 `arXiv`。
 
-**来源格式规则**（按 source 字段分别显示）：
-- `conference-icml` → `🏛 {venue} 接收列表，第 {source_rank_display} 篇`
-- 其他 `conference-*` → `🏛 {venue} 接收列表，第 {source_rank_display} 篇`
+**来源格式规则**：
+
+- 所有 `conference-*` → `🏛 {venue} 接收列表，第 {source_rank_display} 篇`。
+- `conference` 是内部标识，保留原值用于路径、cursor 和去重；显示名称由 `../_shared/paper_metadata.py` 的独立映射生成到 `conference_display`。例如内部 `NEURIPS` 显示为 `NeurIPS`，不得直接对显示名执行 `.upper()`。
+- `venue` 由显示名、年份和 Findings 标记生成：主会如 `ACL 2026`、`NeurIPS 2026`；Findings 如 `ACL 2026 Findings`、`EMNLP 2026 Findings`。
+- `status` 为 `finding` / `findings`（忽略大小写）时必须显示 `Findings`。旧缓存缺少 status 时，以 ACL Anthology 链接里的 `.findings-acl.` / `.findings-emnlp.` 等标记兜底。不得把 Findings 展示成主会。
+
+**机构双语规范（所有论文，包括已有笔记的论文）**：
+
+- 固定用相邻两行展示，先 `- **机构 / 中文**: ...`，再 `- **机构 / English**: ...`，不得合成一行。
+- 阅读论文首页或官方作者信息，核实完整机构列表；已有 `affiliations` 可作线索，但为空时应尝试从正文补全，不得根据作者姓名或邮箱域名猜单位。
+- 把核实结果写回 `/tmp/daily_papers_enriched.json`：`affiliations_zh` 存中文名称，`affiliations_en` 存论文所用的正式英文名称；两边机构数量、对应关系、顺序和组织层级必须一致，同一机构去重，统一用 `；` 分隔。旧字段 `affiliations` 同步为英文列表，供旧流程兼容。
+- 中文优先使用正式或通行译名；机构、公司或实验室没有可靠的中文译名时，保留原名并注明“暂无通用中文译名”，不得编造译名。英文保留官方拼写和缩写。
+- 确实无法核实机构时，中文写 `未知`，英文写 `Unknown`。有部分机构无法核实时，在两边对应位置分别标记，不得静默遗漏。
+- 已知机构只填一种语言不合格；保存前必须补齐另一种语言，不能把已知机构整体降级成未知来通过检查。
+
+```markdown
+- **机构 / 中文**: 清华大学；卡内基梅隆大学
+- **机构 / English**: Tsinghua University；Carnegie Mellon University
+- **来源**: 🏛 ACL 2026 Findings 接收列表，第 1534 篇
+```
 
 **链接硬规则**：
 - 只允许使用候选 JSON 里已经存在的 `paper_url`、`pdf`、`url`、`arxiv_url`
@@ -194,7 +212,8 @@ description: |
 ```markdown
 ### N. 论文标题
 - **作者**: 完整作者列表（优先使用富化的 authors 字段，其次用原始 authors 字段）
-- **机构**: 从富化的 affiliations 字段获取，列出所有机构。如果 affiliations 为空，再检查原始 affiliations 字段。都没有则写"未知"
+- **机构 / 中文**: affiliations_zh，列出全部机构；无法核实时写“未知”
+- **机构 / English**: affiliations_en，与中文逐项对应；无法核实时写“Unknown”
 - **链接**: 优先显示 `[Paper](paper_url)` 和 `[PDF](pdf)`；如果都没有，显示 `[会议页](url)`，并写明“未抓到 paper 链接”
 - **来源**: {见下方来源格式}
 
@@ -215,7 +234,8 @@ description: |
 ```markdown
 ### N. 论文标题
 - **作者**: 完整作者列表（优先使用富化的 authors 字段，其次用原始 authors 字段）
-- **机构**: 从富化的 affiliations 字段获取，列出所有机构。如果 affiliations 为空，再检查原始 affiliations 字段。都没有则写"未知"
+- **机构 / 中文**: affiliations_zh，列出全部机构；无法核实时写“未知”
+- **机构 / English**: affiliations_en，与中文逐项对应；无法核实时写“Unknown”
 - **链接**: 优先显示 `[Paper](paper_url)` 和 `[PDF](pdf)`；如果都没有，显示 `[会议页](url)`，并写明“未抓到 paper 链接”
 - **来源**: {见下方来源格式}
 
@@ -264,7 +284,14 @@ tags: [daily-papers, auto-generated]
 
 保存后执行：
 
-0. **插入代表图（必须执行）**：
+0. **规范元数据并插入代表图（必须执行）**：
+   - 先确认每篇已核实机构都已回填 `affiliations_zh` 与 `affiliations_en`，运行确定性后处理：
+
+```bash
+python3 ../daily-papers/format_metadata.py "{DAILY_MOCS_PATH}/DailyPaperContent-YYYY-MM-DD.md" /tmp/daily_papers_enriched.json
+```
+
+   - 脚本按标题匹配论文，统一写入机构中英文两行，并重新计算包含 Findings 标记和规范会议名的来源行；兼容旧缓存。机构缺一种语言或论文匹配失败时返回非零，且不改写推荐页。此时必须修正 JSON / 推荐页并重跑成功，才可更新 history 或报告完成。脚本不负责翻译或猜测机构。
    - 运行确定性后处理，确保 `/tmp/daily_papers_enriched.json` 中有 `figure_url` 的论文在推荐页里展示图片：
 
 ```bash
